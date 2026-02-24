@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EngMohammad Solar Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        .container {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 400px;
+            margin: auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        label {
+            display: block;
+            text-align: left;
+            margin: 10px 0 5px 5px;
+            font-size: 14px;
+            color: #facc15;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: white;
+            box-sizing: border-box;
+        }
+        button {
+            background: #facc15;
+            color: #0f172a;
+            border: none;
+            padding: 15px;
+            width: 100%;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 16px;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .result {
+            margin-top: 20px;
+            background: #334155;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: left;
+            line-height: 1.8;
+            border-right: 5px solid #facc15;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>☀️ Solar System Calculator</h2>
+    <p style="color: #94a3b8; margin-bottom: 25px;">Eng. Mohammad Edition</p>
+
+    <div class="container">
+        <label>System Type</label>
+        <select id="systemType">
+            <option value="Off-Grid">Off-Grid (منفصل)</option>
+            <option value="On-Grid">On-Grid (متصل)</option>
+            <option value="Hybrid">Hybrid (هجين)</option>
+        </select>
+
+        <label>Daily Load (kWh)</label>
+        <input type="number" id="dailyLoad" placeholder="مثال: 12">
+
+        <label>Panel Watt (W)</label>
+        <input type="number" id="panelWatt" placeholder="مثال: 550">
+
+        <label>Peak Sun Hours</label>
+        <input type="number" id="sunHours" placeholder="مثال: 5.5">
+
+        <label>System Voltage (V)</label>
+        <input type="number" id="systemVoltage" placeholder="12, 24, 48">
+
+        <label>Battery Capacity (Ah)</label>
+        <select id="batteryCapacity">
+            <option value="18">18 Ah</option>
+            <option value="35">35 Ah</option>
+            <option value="40">40 Ah</option>
+            <option value="55">55 Ah</option>
+            <option value="75">75 Ah</option>
+            <option value="100">100 Ah</option>
+            <option value="200" selected>200 Ah</option>
+        </select>
+
+        <button onclick="calculate()">حساب المنظومة</button>
+
+        <div class="result" id="output">
+            نتائج الحساب ستظهر هنا...
+        </div>
+    </div>
+
+    <script>
+        // دالة لاختيار أقرب قاطع أكبر أو مساوي
+        function closestBreaker(value) {
+            const breakers = [1,2,3,4,6,10,13,16,20,25,32,40,50,100,125];
+            for (let i = 0; i < breakers.length; i++) {
+                if (value <= breakers[i]) return breakers[i];
+            }
+            return breakers[breakers.length - 1];
+        }
+
+        function calculate() {
+            // جلب البيانات
+            const load = parseFloat(document.getElementById('dailyLoad').value);
+            const pWatt = parseFloat(document.getElementById('panelWatt').value);
+            const sHours = parseFloat(document.getElementById('sunHours').value);
+            const volt = parseFloat(document.getElementById('systemVoltage').value);
+            const bCap = parseFloat(document.getElementById('batteryCapacity').value);
+            const type = document.getElementById('systemType').value;
+
+            // التحقق من المدخلات
+            if (!load || !pWatt || !sHours || !volt || !bCap) {
+                alert("يرجى إكمال جميع الحقول");
+                return;
+            }
+
+            const lossFactor = 1.3; // فواقد المنظومة
+            const panelEff = 0.75;  // كفاءة الألواح
+
+            // 1. حساب الألواح
+            let totalPanelPower = (load * 1000) / (sHours * panelEff);
+            let panelsCount = Math.ceil(totalPanelPower / pWatt);
+
+            // حساب قاطع DC
+            let totalPanelWatts = panelsCount * pWatt;
+            let dcBreakerCalc = (totalPanelWatts / volt) * 1.25;
+            let dcBreaker = closestBreaker(dcBreakerCalc);
+
+            // 2. حساب البطاريات
+            let totalAhNeeded = (load * 1000 * lossFactor) / volt;
+            let batteriesCount = Math.ceil(totalAhNeeded / bCap);
+
+            // حساب قاطع AC (نفترض جهد AC = 220V)
+            let acVoltage = 220;
+            let acBreakerCalc = ((load * 1000 / 24) / acVoltage) * 1.25;
+            let acBreaker = closestBreaker(acBreakerCalc);
+
+            // عرض النتائج
+            document.getElementById('output').innerHTML = `
+                <b>نوع النظام:</b> ${type}<br>
+                <b>☀️ عدد الألواح:</b> ${panelsCount} لوح<br>
+                <b>🔋 عدد البطاريات:</b> ${batteriesCount} بطارية<br>
+                <b>⚡ إجمالي السعة:</b> ${totalAhNeeded.toFixed(1)} Ah<br>
+                <b>🔌 قاطع DC:</b> ${dcBreaker} A<br>
+                <b>🔌 قاطع AC:</b> ${acBreaker} A
+            `;
+        }
+    </script>
+</body>
+</html>
